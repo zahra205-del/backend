@@ -1,0 +1,6 @@
+ai/.venv/
+ai/__pycache__/
+ai/server.log
+frontend/.env
+backend/public/storage_backup_*/
+*.pyc

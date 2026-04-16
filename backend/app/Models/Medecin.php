@@ -11,7 +11,15 @@ class Medecin extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'specialite_id', 'nom', 'disponibilites'];
+    protected $fillable = [
+        'user_id',
+        'specialite_id',
+        'nom',
+        'numero_ordre',
+        'telephone',
+        'adresse',
+        'disponibilites',
+    ];
 
     protected function casts(): array
     {
@@ -32,6 +40,11 @@ class Medecin extends Model
 
     public function rendezVous(): HasMany
     {
-        return $this->hasMany(RendezVous::class);
+        return $this->hasMany(Appointment::class, 'doctor_id', 'user_id');
+    }
+
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class, 'doctor_id', 'user_id');
     }
 }
