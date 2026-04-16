@@ -50,7 +50,13 @@ const FaceLoginPage = () => {
 
       navigate(getDashboardPathByRole(user.role));
     } catch (requestError) {
-      setError(requestError?.response?.data?.message || requestError.message || 'Connexion faciale impossible.');
+      const isTimeout = requestError?.code === 'ECONNABORTED';
+      setError(
+        requestError?.response?.data?.message
+          || (isTimeout ? 'Verification faciale trop longue. Reessayez ou verifiez que le serveur IA est actif.' : null)
+          || requestError?.message
+          || 'Connexion faciale impossible.'
+      );
     } finally {
       setLoading(false);
     }

@@ -26,10 +26,6 @@ class MoufaddalAminePatientSeeder extends Seeder
                 'role' => 'patient',
                 'is_active' => true,
                 'email_verified_at' => $now,
-                'biometric_enabled' => false,
-                'face_embedding' => null,
-                'face_embedding_updated_at' => null,
-                'biometric_face_image_path' => null,
                 'qr_identifier' => $qrIdentifier,
             ]
         );

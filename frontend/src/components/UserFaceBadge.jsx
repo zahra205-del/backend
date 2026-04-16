@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { refreshEnrolledFace } from '../services/biometricApi';
+import { enrollRegistrationFace, refreshEnrolledFace } from '../services/biometricApi';
 import AuthFaceCapture from './auth/AuthFaceCapture';
 
 const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
@@ -39,8 +39,11 @@ const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
 
   const showEnrolledFacePreview = Boolean(faceImageUrl) && !facePreviewFailed;
   const showBiometricFallbackBadge = hasFaceIdEnabled && !showEnrolledFacePreview;
-  const canRefreshFace = hasFaceIdEnabled;
-  const refreshActionLabel = showEnrolledFacePreview ? 'Mettre a jour' : 'Actualiser Face ID';
+  const isEnrollmentFlow = !hasFaceIdEnabled;
+  const canManageFace = true;
+  const refreshActionLabel = isEnrollmentFlow
+    ? 'Activer Face ID'
+    : (showEnrolledFacePreview ? 'Mettre a jour' : 'Actualiser Face ID');
 
   const handleRefreshFace = async () => {
     if (!refreshProbe) {
@@ -53,18 +56,20 @@ const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
     setRefreshMessage('');
 
     try {
-      const result = await refreshEnrolledFace(refreshProbe);
+      const result = isEnrollmentFlow
+        ? await enrollRegistrationFace(refreshProbe)
+        : await refreshEnrolledFace(refreshProbe);
 
       if (!result?.user?.biometric_face_image_path && !result?.face_image_path && !result?.face_image_url) {
         throw new Error('Image du visage non enregistree.');
       }
 
       await refreshUser();
-      setRefreshMessage('Visage actualise avec succes.');
+      setRefreshMessage(isEnrollmentFlow ? 'Face ID active avec succes.' : 'Visage actualise avec succes.');
       setIsRefreshFaceOpen(false);
       setRefreshProbe(null);
     } catch (error) {
-      setRefreshError(error?.response?.data?.message || error?.message || 'Echec de l actualisation Face ID.');
+      setRefreshError(error?.response?.data?.message || error?.message || 'Echec de la mise a jour Face ID.');
     } finally {
       setRefreshBusy(false);
     }
@@ -91,7 +96,7 @@ const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
         </span>
       ) : null}
 
-      {!compact && canRefreshFace ? (
+      {!compact && canManageFace ? (
         <button
           type="button"
           onClick={() => {
@@ -108,7 +113,7 @@ const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
       {!compact && refreshMessage ? <p className="mt-1 text-[10px] text-emerald-700">{refreshMessage}</p> : null}
       {!compact && refreshError ? <p className="mt-1 text-[10px] text-rose-700">{refreshError}</p> : null}
 
-      {!compact && canRefreshFace && isRefreshFaceOpen ? (
+      {!compact && canManageFace && isRefreshFaceOpen ? (
         <div className="mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
           <AuthFaceCapture onCapture={setRefreshProbe} busy={refreshBusy} />
           <button
@@ -117,7 +122,7 @@ const UserFaceBadge = ({ user, fallbackLetter = 'U', compact = false }) => {
             disabled={refreshBusy}
             className="app-button-primary mt-3 w-full disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {refreshBusy ? 'Actualisation...' : 'Mettre a jour le visage'}
+            {refreshBusy ? 'Traitement...' : (isEnrollmentFlow ? 'Activer Face ID' : 'Mettre a jour le visage')}
           </button>
         </div>
       ) : null}

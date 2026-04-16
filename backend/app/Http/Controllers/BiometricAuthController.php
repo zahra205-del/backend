@@ -90,12 +90,15 @@ class BiometricAuthController extends Controller
             'email_hint' => ['nullable', 'email'],
         ]);
 
-        $query = User::query()
+        $baseQuery = User::query()
             ->where('biometric_enabled', true)
             ->whereNotNull('face_embedding');
 
-        if (! empty($validated['email_hint'])) {
-            $query->where('email', $validated['email_hint']);
+        $emailHint = trim((string) ($validated['email_hint'] ?? ''));
+        $query = clone $baseQuery;
+
+        if ($emailHint !== '') {
+            $query->where('email', $emailHint);
         }
 
         $candidates = $query
@@ -119,8 +122,24 @@ class BiometricAuthController extends Controller
             ->all();
 
         if ($candidates === []) {
+            if ($emailHint !== '') {
+                $hintUser = User::query()->where('email', $emailHint)->first(['id', 'biometric_enabled', 'face_embedding']);
+
+                if (! $hintUser) {
+                    return response()->json([
+                        'message' => 'Aucun compte trouve pour cet email.',
+                    ], 404);
+                }
+
+                if (! $hintUser->biometric_enabled || empty($hintUser->face_embedding)) {
+                    return response()->json([
+                        'message' => 'Ce compte n est pas encore enrôle pour Face ID. Connectez-vous avec mot de passe puis activez Face ID.',
+                    ], 422);
+                }
+            }
+
             return response()->json([
-                'message' => 'No biometric candidates available.',
+                'message' => 'Aucun candidat biométrique disponible.',
             ], 401);
         }
 
@@ -360,11 +379,13 @@ class BiometricAuthController extends Controller
         $embedding = $extractResult['embedding'] ?? null;
 
         if (! is_array($embedding) || $embedding === []) {
+            $failure = $this->resolveExtractFailure($extractResult);
+
             return [
                 'ok' => false,
-                'status' => 422,
-                'message' => 'Unable to extract a face embedding.',
-                'error' => $extractResult['error'] ?? null,
+                'status' => $failure['status'],
+                'message' => $failure['message'],
+                'error' => $failure['error'],
             ];
         }
 
@@ -458,6 +479,65 @@ class BiometricAuthController extends Controller
             'ok' => true,
             'binary' => $binary,
             'extension' => 'jpg',
+        ];
+    }
+
+    private function resolveExtractFailure(array $extractResult): array
+    {
+        $rawError = (string) ($extractResult['error'] ?? 'extract_failed');
+        $normalizedError = strtolower(trim($rawError));
+
+        if ($normalizedError === 'no_face_detected') {
+            return [
+                'status' => 422,
+                'message' => 'Aucun visage detecte. Rapprochez-vous de la camera et assurez un bon eclairage.',
+                'error' => $rawError,
+            ];
+        }
+
+        if ($normalizedError === 'face_score_too_low') {
+            return [
+                'status' => 422,
+                'message' => 'Visage detecte mais qualite insuffisante. Reprenez la capture bien en face de la camera.',
+                'error' => $rawError,
+            ];
+        }
+
+        if ($normalizedError === 'invalid_image_data' || $normalizedError === 'empty_image_payload') {
+            return [
+                'status' => 422,
+                'message' => 'Image de capture invalide. Reessayez la prise de photo.',
+                'error' => $rawError,
+            ];
+        }
+
+        if ($normalizedError === 'embedding_unavailable') {
+            return [
+                'status' => 422,
+                'message' => 'Le fournisseur Face ID n a pas renvoye d embedding valide.',
+                'error' => $rawError,
+            ];
+        }
+
+        if (
+            str_contains($normalizedError, 'failed to connect')
+            || str_contains($normalizedError, 'connection refused')
+            || str_contains($normalizedError, 'timed out')
+            || str_contains($normalizedError, 'curl error 7')
+            || str_contains($normalizedError, 'curl error 28')
+            || str_contains($normalizedError, 'could not resolve host')
+        ) {
+            return [
+                'status' => 503,
+                'message' => 'Service Face ID indisponible. Demarrez le serveur AI puis reessayez.',
+                'error' => $rawError,
+            ];
+        }
+
+        return [
+            'status' => 422,
+            'message' => 'Unable to extract a face embedding.',
+            'error' => $rawError,
         ];
     }
 

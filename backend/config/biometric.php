@@ -11,7 +11,7 @@ return [
         'url' => rtrim(env('FACE_AI_URL', 'http://127.0.0.1:8001'), '/'),
         'endpoint' => env('FACE_AI_ENDPOINT', '/verify'),
         'extract_endpoint' => env('FACE_AI_EXTRACT_ENDPOINT', '/extract'),
-        'timeout' => (int) env('FACE_AI_TIMEOUT', 10),
+        'timeout' => (int) env('FACE_AI_TIMEOUT', 45),
         'threshold' => (float) env('FACE_MATCH_THRESHOLD', 0.6),
         'fallback' => env('FACE_AI_FALLBACK', false),
         'allow_dev_fallback' => env('FACE_AI_ALLOW_DEV_FALLBACK', false),
