@@ -1,6 +1,0 @@
-fastapi==0.115.12
-uvicorn[standard]==0.30.6
-numpy==2.4.4
-opencv-python==4.13.0.92
-onnxruntime==1.19.2
-insightface==0.2.1
